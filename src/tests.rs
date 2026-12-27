@@ -41,6 +41,23 @@ fn all_schemas_routes_and_lookups_are_consistent() {
             );
             if !r.path.is_empty() && !r.path.ends_with("/graphql.json") {
                 keys.insert((r.method.clone(), r.path.clone()));
+                if !r.blocked {
+                    for part in r.path.split('{').skip(1) {
+                        let name = part.split_once('}').unwrap().0;
+                        assert!(
+                            schema["fields"].as_array().unwrap().iter().any(|f| {
+                                f["name"] == name
+                                    && f["required"] == true
+                                    && f["showIf"]["operation"]
+                                        .as_array()
+                                        .unwrap()
+                                        .contains(&json!(r.operation))
+                            }),
+                            "{} requires {name}",
+                            r.operation
+                        );
+                    }
+                }
             }
             if r.blocked {
                 blocked += 1;
@@ -59,13 +76,14 @@ fn all_schemas_routes_and_lookups_are_consistent() {
             for (name, lookup) in routes {
                 lookups += 1;
                 let path = lookup["path"].as_str().unwrap();
+                let target = lookup["target"].as_str().unwrap_or(name);
                 assert!(path.starts_with(ADMIN_ROOT) && path.ends_with(".json"));
                 assert!(
                     schema["fields"]
                         .as_array()
                         .unwrap()
                         .iter()
-                        .any(|f| f["name"] == *name && f["expression"] == true)
+                        .any(|f| f["name"] == target && f["expression"] == true)
                 );
                 assert_eq!(lookup["query"]["limit"]["value"], "25");
                 assert!(!path.contains("access_tokens"));
@@ -74,7 +92,55 @@ fn all_schemas_routes_and_lookups_are_consistent() {
     }
     assert_eq!(keys.len(), 282);
     assert_eq!(blocked, 3);
-    assert_eq!(lookups, 62);
+    assert_eq!(lookups, 71);
+}
+
+#[test]
+fn picker_routes_have_visible_parents_for_each_operation() {
+    for node in NODES {
+        let schema = node.schema();
+        let Some(routes) = schema["lookups"].as_object() else {
+            continue;
+        };
+        let fields = schema["fields"].as_array().unwrap();
+        for r in node.routes().into_iter().filter(|r| !r.blocked) {
+            let visible = |key: &str| {
+                fields.iter().any(|f| {
+                    f["name"] == key
+                        && f["showIf"]["operation"]
+                            .as_array()
+                            .is_some_and(|ops| ops.contains(&json!(r.operation)))
+                })
+            };
+            let mut active = BTreeSet::new();
+            for (key, route) in routes {
+                let target = route["target"].as_str().unwrap_or(key);
+                if !visible(target)
+                    || route["when"]["operation"]
+                        .as_array()
+                        .is_some_and(|ops| !ops.contains(&json!(r.operation)))
+                {
+                    continue;
+                }
+                assert!(active.insert(target));
+                for part in route["path"].as_str().unwrap().split('{').skip(1) {
+                    assert!(
+                        visible(part.split_once('}').unwrap().0),
+                        "{}: {key}",
+                        r.operation
+                    );
+                }
+            }
+            for (key, route) in routes {
+                let target = route["target"].as_str().unwrap_or(key);
+                assert!(
+                    !visible(target) || active.contains(target),
+                    "{}: {key}",
+                    r.operation
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -225,6 +291,7 @@ fn subscription_destinations_and_guided_graphql_parse() {
                     "admin"
                 });
                 c[format!("confirm_{}", r.operation)] = json!(r.operation);
+                c["productHandle"] = json!("coffee-cup");
                 for key in ["subscriptionId", "productId", "orderId"] {
                     c[key] = json!("14");
                 }
@@ -242,6 +309,18 @@ fn subscription_destinations_and_guided_graphql_parse() {
                 }
                 if r.operation == "product_get" {
                     assert_eq!(data["variables"]["id"], "gid://shopify/Product/14");
+                }
+                if r.operation == "product_get_by_handle" {
+                    assert_eq!(data["variables"], json!({"handle":"coffee-cup"}));
+                }
+                if matches!(
+                    r.operation.as_str(),
+                    "subscription_update" | "subscription_delete"
+                ) {
+                    assert_eq!(
+                        data["variables"]["id"],
+                        "gid://shopify/WebhookSubscription/14"
+                    );
                 }
             }
         }

@@ -231,6 +231,30 @@ class Form:
     def matching(self, predicate):
         return [r["operation"] for r in self.routes if not r.get("blocked") and predicate(r)]
 
+    def split_picker_parent(self, key, required, optional):
+        """Use a separate filter when the ID is only needed to browse child records."""
+        helper = "picker_" + key
+        for target, route in list(self.lookups.items()):
+            token = "{" + key + "}"
+            if token not in route["path"]:
+                continue
+            ops = self.fields[target]["showIf"]["operation"]
+            filtered = [op for op in ops if op in optional]
+            if not filtered:
+                continue
+            alternate = dict(route, path=route["path"].replace(token, "{" + helper + "}"))
+            nested = [op for op in ops if op in required]
+            if not nested:
+                self.lookups[target] = alternate
+                continue
+            for grant, lookup, actions in (
+                (target, route, nested),
+                ("picker_" + target, alternate, filtered),
+            ):
+                self.lookups[grant] = dict(
+                    lookup, target=target, connection="admin", when={"operation": actions}
+                )
+
     def rest(self):
         active = [r for r in self.routes if not r["blocked"]]
         required, optional = defaultdict(list), defaultdict(list)
@@ -272,14 +296,14 @@ class Form:
             ]
         )
         for key in ordered:
-            ops = required[key] + optional[key]
+            ops = required[key] or optional[key]
             if not ops:
                 continue
             help_text = (
                 "Choose a record or enter its ID." if key in pickers else "Enter the decimal Shopify ID."
             )
-            if optional[key]:
-                help_text = "Required for nested paths. For a standalone child, choose a parent to use the picker or enter the child ID directly."
+            if not required[key]:
+                help_text = "Optional. Choose a product to browse its variants, or enter the inventory item ID directly."
             if key == "batch_id":
                 help_text = "Use the job ID returned by Create batch. Shopify has no batch list."
             if key == "gift_card_id":
@@ -294,11 +318,23 @@ class Form:
                 key,
                 "Asset key" if key == "assetKey" else title(key[:-3]) + " ID",
                 ops=ops,
-                required=not optional[key],
+                required=bool(required[key]),
                 lookup=pickers.get(key),
                 description=help_text,
                 placeholder="{{ $json.id }}" if key != "assetKey" else "assets/theme.css",
             )
+            if required[key] and optional[key]:
+                self.add(
+                    "picker_" + key,
+                    title(key[:-3]) + " ID for lookup",
+                    ops=optional[key],
+                    lookup=pickers[key],
+                    description="Optional. Choose a parent to browse its records, or enter the child ID directly.",
+                )
+
+        for key in ordered:
+            if required[key] and optional[key]:
+                self.split_picker_parent(key, required[key], optional[key])
 
         def exact(*names):
             return self.matching(lambda r: r["operation"] in names)
@@ -698,6 +734,7 @@ class Form:
         self.add("operationName", "Operation name", ops=custom)
         for key in ("product", "order"):
             look = None
+            help_text = "Enter a GraphQL global ID or a decimal ID."
             if self.group == "admin":
                 look = picker(
                     key + "s",
@@ -705,14 +742,26 @@ class Form:
                     value="admin_graphql_api_id",
                     **({"status": "any"} if key == "order" else {}),
                 )
+            elif self.group == "storefront":
+                help_text = (
+                    "Map {{ $json.id }} from Product → List, enter an ID or choose Get by handle."
+                )
             self.add(
                 key + "Id",
                 title(key) + " ID",
                 ops=exact(key + "_get"),
                 required=True,
                 lookup=look,
-                description="Enter a GraphQL global ID or a decimal ID.",
+                description=help_text,
             )
+        self.add(
+            "productHandle",
+            "Product handle",
+            ops=exact("product_get_by_handle"),
+            required=True,
+            placeholder="coffee-cup",
+            description="Use the part after /products/ in the product URL, or map {{ $json.handle }} from List.",
+        )
         self.add(
             "first",
             "First records",
@@ -743,6 +792,8 @@ class Form:
             ops=["subscription_update", "subscription_delete"],
             required=True,
             placeholder="gid://shopify/WebhookSubscription/123",
+            lookup=PICKERS["webhook_id"],
+            description="Choose a webhook by topic and ID. For subscriptions absent from REST, map {{ $json.id }} from List.",
         )
         self.add(
             "topic",
@@ -847,7 +898,9 @@ def nodes():
             if group == "subscriptions"
             else {
                 "shop": ["get"],
-                "product": ["list", "get"],
+                "product": ["list", "get", "get_by_handle"]
+                if group == "storefront"
+                else ["list", "get"],
                 **({"order": ["list", "get"]} if group == "admin" else {"collection": ["list"]}),
                 "graphql": ["query", "mutation"],
             }
@@ -998,7 +1051,8 @@ def main():
         "## Editor lookups",
         "",
         (
-            "All pickers use the saved Admin connection and an individual `choices:<field>` permission. "
+            "All pickers use the saved Admin connection and an individual `choices:<key>` permission. "
+            "The key is the field name unless a separate grant is shown. "
             "Manual values and expressions work without picker access. "
             "The customer search endpoint is used only for the picker."
         ),
@@ -1009,10 +1063,13 @@ def main():
     sources = {r["path"]: scope(r) for r in ROUTES if r["code"] == "L" and not r["blocked"]}
     sources[ADMIN + "customers/search.json"] = "read_customers"
     for node in all_nodes:
-        for field_name, lookup in node["form"].get("lookups", {}).items():
+        for grant, lookup in node["form"].get("lookups", {}).items():
             path = lookup["path"]
+            field_name = lookup.get("target", grant)
+            grant_note = f" (grant `{grant}`)" if grant != field_name else ""
+            source = path.replace("{picker_", "{")
             report.append(
-                f"| {node['kind']} | `{field_name}` | `{path}` | `{lookup['items']}` → `{lookup['value']}` | {sources[path]} |"
+                f"| {node['kind']} | `{field_name}`{grant_note} | `{path}` | `{lookup['items']}` → `{lookup['value']}` | {sources[source]} |"
             )
     for name, text in [
         ("manifest.toml", manifest(all_nodes)),

@@ -499,6 +499,52 @@ for group, resources in [("admin", ["product", "order"]), ("storefront", ["produ
                 {"items": [row]},
             )
 
+case(
+    "required product ID cannot come from an optional picker filter",
+    "catalog",
+    {"resource": "product", "operation": "product_get", "picker_product_id": "44"},
+    [],
+    failure("Enter Product ID", "config"),
+)
+case(
+    "saved standalone variant needs no product filter",
+    "catalog",
+    {
+        "resource": "standalone_variant",
+        "operation": "standalone_variant_get",
+        "variant_id": "7",
+        "product_id": "99",
+    },
+    [{"method": "GET", "url": API + "variants/7.json", "json": {"variant": {"id": 7}}}],
+    {"items": [{"id": 7}]},
+)
+handle = {"resource": "product", "operation": "product_get_by_handle", "productId": "14"}
+case(
+    "storefront uses handle as a variable and ignores stale ID",
+    "storefront",
+    {**handle, "productHandle": "coffee-cup"},
+    [
+        {
+            "method": "POST",
+            "url": ROOT + "/api/2026-10/graphql.json",
+            "expect_json": {
+                "query": "query GetProductByHandle($handle: String!) { product(handle: $handle) { id title handle availableForSale } }",
+                "variables": {"handle": "coffee-cup"},
+            },
+            "json": {"data": {"product": {"handle": "coffee-cup"}}},
+        }
+    ],
+    {"items": [{"handle": "coffee-cup"}]},
+)
+case("missing handle", "storefront", handle, [], failure("Enter Product handle", "config"))
+case(
+    "storefront rejects product URL",
+    "storefront",
+    {**handle, "productHandle": "https://example.org/products/cup"},
+    [],
+    failure("Enter the product handle"),
+)
+
 for verb in ["create", "update", "delete"]:
     op = "subscription_" + verb
     result = {"id": "gid://shopify/WebhookSubscription/14"}
@@ -588,4 +634,9 @@ for sample in cases.copy():
         [{"method": req["method"], "url": req["url"], "status": 403, "body": "PRIVATE"}],
         failure("403"),
     )
-assert len(checked) == 21
+assert checked == {
+    (route["group"], route["operation"])
+    for node in nodes()
+    for route in node["routes"]
+    if "code" not in route
+}

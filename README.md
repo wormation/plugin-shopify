@@ -4,10 +4,10 @@ Connect a Shopify store to Wormation with an Admin API token or a public
 Storefront token. Start with **Shopify Admin → Shop → Get** to verify the
 shop name and currency. All 17 nodes appear under **Integrations**.
 
-This is a development build. It targets Shopify API `2026-10`, Wormation
-`0.71.0`, plugin SDK `0.10.0` and protocol `0.3.0`. The checks use scripted
-Shopify responses. Live store access and installed editor behavior still
-need verification.
+Version `0.2.0` targets Shopify API `2026-10`, Wormation `0.71.0`,
+plugin SDK `0.10.0` and protocol `0.3.0`. The automated checks use scripted
+Shopify responses. Verify app permissions and sales channel visibility on a
+test store before enabling writes.
 
 ## Set up a connection
 
@@ -79,22 +79,39 @@ For inventory items the optional product picker supplies a variant list whose
 stored value is the inventory item ID. A collection picker suggests custom
 collections; enter smart collection IDs directly.
 
-The 62 declarations request up to 25 choices each. Use search where offered.
+The 71 declarations request up to 25 choices each. Use search where offered.
 Shopify uses `Link` headers for further pages, which the editor's JSON
 lookups cannot follow. For other values, paste an ID or use an expression
 from an earlier step, such as `{{ $json.id }}`. Admin GraphQL accepts a
-decimal ID or `gid://shopify/Product/123`. Storefront and subscription
-lookups requiring a GraphQL POST use manual or mapped IDs. Recheck saved IDs
+decimal ID or `gid://shopify/Product/123`. Recheck saved IDs
 after switching stores. Lookup grants are optional. The
 [lookup table](OPERATIONS.md#editor-lookups) lists the required parent,
 projected value and scope hint per picker. For gift cards, use the record ID
 from **List**. Use **Create batch** for a discount job ID and the installing
 app for a Storefront token ID. Keep the token itself out of these fields.
 
+- **Storefront → Product → Get by handle** accepts `coffee-cup` from
+  `/products/coffee-cup`. To browse the channel, use **Product → List** and
+  map `{{ $json.id }}` into **Get** or `{{ $json.handle }}` into **Get by handle**.
+  Storefront search requires GraphQL POST. Editor pickers only support GET.
+- **Webhook Subscriptions → Update or Delete** offers the current app's REST
+  webhooks by topic and numeric ID. Verify the destination using **List** before
+  confirming a change, especially if topics repeat. For subscriptions absent
+  from REST, use the GraphQL ID from **List**.
+
+### Upgrade from 0.1.0
+
+Review the new optional lookup permissions and select the matching connection
+when upgrading a saved node. Product, blog and order IDs used in request paths
+are marked required. A separate **ID for lookup** field appears when the parent
+only helps browse children. Existing child IDs still work. To browse again,
+select the parent in this new field. For example, **Variant by ID → Get**
+needs only the variant ID, while **Product variant → Get** requires both IDs.
+
 ### Example flows
 
 - **Read products:** Shopify Admin → Product → List. Set **First records**
-  to 10 and **Search** to `title:shirt`. Connect the results to Product →
+  to 10 and **Search** to `title:Shirt*` for titles starting with Shirt. Connect the results to Product →
   Get and set Product ID to `{{ $json.id }}`. Each product keeps its
   original input index.
 - **Preview a refund:** Shopify Orders → Order → List → Open. In a second
@@ -192,7 +209,7 @@ uv run "$lab" manifest
 uv run "$lab" test cases.py
 mkdir -p dist
 "$WORMATION_SERVER" plugin pack --manifest manifest.toml --component plugin.wasm \
-  --output dist/shopify-0.1.0.wormation-plugin
+  --output dist/shopify-0.2.0.wormation-plugin
 ```
 
 Use a fresh output filename for each pack. The lab path assumes a Wormation

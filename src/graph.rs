@@ -168,6 +168,19 @@ pub fn payload(r: &Route, v: &Value) -> Result<Value> {
     if key == "shop" {
         return Ok(json!({"query":format!("query Shop {{ shop {{ {fields} }} }}")}));
     }
+    if r.operation == "product_get_by_handle" {
+        let handle = v["productHandle"].as_str().unwrap_or_default().trim();
+        if handle.is_empty()
+            || handle.contains(['/', '?', '#', '\\'])
+            || handle.chars().any(char::is_whitespace)
+        {
+            return Err("Enter the product handle, for example coffee-cup".into());
+        }
+        let query = format!(
+            "query GetProductByHandle($handle: String!) {{ product(handle: $handle) {{ {fields} }} }}"
+        );
+        return Ok(json!({"query":query,"variables":{"handle":handle}}));
+    }
     if r.operation.ends_with("_get") {
         let kind = if key == "product" { "Product" } else { "Order" };
         let query = format!("query Get{kind}($id: ID!) {{ {key}(id: $id) {{ {fields} }} }}");

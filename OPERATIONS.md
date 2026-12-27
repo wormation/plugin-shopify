@@ -291,22 +291,25 @@ Generated from [the inventory](ENDPOINTS.md). Scopes are starting points; Shopif
 
 ## Editor lookups
 
-All pickers use the saved Admin connection and an individual `choices:<field>` permission. Manual values and expressions work without picker access. The customer search endpoint is used only for the picker.
+All pickers use the saved Admin connection and an individual `choices:<key>` permission. The key is the field name unless a separate grant is shown. Manual values and expressions work without picker access. The customer search endpoint is used only for the picker.
 
 | Kind | Field | GET path | Record list → value | Scope hint |
 |---|---|---|---|---|
 | shopify.admin | `productId` | `/admin/api/2026-10/products.json` | `/products` → `/admin_graphql_api_id` | read_products |
 | shopify.admin | `orderId` | `/admin/api/2026-10/orders.json` | `/orders` → `/admin_graphql_api_id` | read_orders |
+| shopify.subscriptions | `subscriptionId` | `/admin/api/2026-10/webhooks.json` | `/webhooks` → `/id` | Topic scope |
 | shopify.store | `country_id` | `/admin/api/2026-10/countries.json` | `/countries` → `/id` | read_shipping |
 | shopify.store | `user_id` | `/admin/api/2026-10/users.json` | `/users` → `/id` | read_users |
 | shopify.store | `province_id` | `/admin/api/2026-10/countries/{country_id}/provinces.json` | `/provinces` → `/id` | read_shipping |
 | shopify.catalog | `product_id` | `/admin/api/2026-10/products.json` | `/products` → `/id` | read_products |
+| shopify.catalog | `picker_product_id` | `/admin/api/2026-10/products.json` | `/products` → `/id` | read_products |
 | shopify.catalog | `product_image_id` | `/admin/api/2026-10/products/{product_id}/images.json` | `/images` → `/id` | read_products |
 | shopify.catalog | `variant_id` | `/admin/api/2026-10/products/{product_id}/variants.json` | `/variants` → `/id` | read_products |
 | shopify.catalog | `collect_id` | `/admin/api/2026-10/collects.json` | `/collects` → `/id` | read_products |
 | shopify.catalog | `custom_collection_id` | `/admin/api/2026-10/custom_collections.json` | `/custom_collections` → `/id` | read_products |
 | shopify.catalog | `smart_collection_id` | `/admin/api/2026-10/smart_collections.json` | `/smart_collections` → `/id` | read_products |
 | shopify.catalog | `collection_id` | `/admin/api/2026-10/custom_collections.json` | `/custom_collections` → `/id` | read_products |
+| shopify.catalog | `variant_id` (grant `picker_variant_id`) | `/admin/api/2026-10/products/{picker_product_id}/variants.json` | `/variants` → `/id` | read_products |
 | shopify.inventory | `product_id` | `/admin/api/2026-10/products.json` | `/products` → `/id` | read_products |
 | shopify.inventory | `inventory_item_id` | `/admin/api/2026-10/products/{product_id}/variants.json` | `/variants` → `/inventory_item_id` | read_products |
 | shopify.inventory | `location_id` | `/admin/api/2026-10/locations.json` | `/locations` → `/id` | read_locations |
@@ -319,23 +322,28 @@ All pickers use the saved Admin connection and an individual `choices:<field>` p
 | shopify.orders | `orderCustomer` | `/admin/api/2026-10/customers/search.json` | `/customers` → `/id` | read_customers |
 | shopify.orders | `parentTxn` | `/admin/api/2026-10/orders/{order_id}/transactions.json` | `/transactions` → `/id` | read_orders |
 | shopify.fulfillment | `order_id` | `/admin/api/2026-10/orders.json` | `/orders` → `/id` | read_orders |
+| shopify.fulfillment | `picker_order_id` | `/admin/api/2026-10/orders.json` | `/orders` → `/id` | read_orders |
 | shopify.fulfillment | `fulfillment_id` | `/admin/api/2026-10/orders/{order_id}/fulfillments.json` | `/fulfillments` → `/id` | read_fulfillments |
-| shopify.fulfillment | `fulfillment_order_id` | `/admin/api/2026-10/orders/{order_id}/fulfillment_orders.json` | `/fulfillment_orders` → `/id` | Fulfillment order role |
+| shopify.fulfillment | `fulfillment_order_id` | `/admin/api/2026-10/orders/{picker_order_id}/fulfillment_orders.json` | `/fulfillment_orders` → `/id` | Fulfillment order role |
 | shopify.fulfillment | `fulfillment_service_id` | `/admin/api/2026-10/fulfillment_services.json` | `/fulfillment_services` → `/id` | read_fulfillments |
 | shopify.fulfillment | `location_id` | `/admin/api/2026-10/locations.json` | `/locations` → `/id` | read_locations |
+| shopify.fulfillment | `fulfillment_id` (grant `picker_fulfillment_id`) | `/admin/api/2026-10/orders/{picker_order_id}/fulfillments.json` | `/fulfillments` → `/id` | read_fulfillments |
 | shopify.discounts | `price_rule_id` | `/admin/api/2026-10/price_rules.json` | `/price_rules` → `/id` | read_price_rules |
 | shopify.discounts | `discount_code_id` | `/admin/api/2026-10/price_rules/{price_rule_id}/discount_codes.json` | `/discount_codes` → `/id` | read_price_rules |
 | shopify.content | `blog_id` | `/admin/api/2026-10/blogs.json` | `/blogs` → `/id` | read_content |
+| shopify.content | `picker_blog_id` | `/admin/api/2026-10/blogs.json` | `/blogs` → `/id` | read_content |
 | shopify.content | `article_id` | `/admin/api/2026-10/blogs/{blog_id}/articles.json` | `/articles` → `/id` | read_content |
 | shopify.content | `comment_id` | `/admin/api/2026-10/comments.json` | `/comments` → `/id` | read_content |
 | shopify.content | `page_id` | `/admin/api/2026-10/pages.json` | `/pages` → `/id` | read_content |
 | shopify.content | `redirect_id` | `/admin/api/2026-10/redirects.json` | `/redirects` → `/id` | read_content |
+| shopify.content | `article_id` (grant `picker_article_id`) | `/admin/api/2026-10/blogs/{picker_blog_id}/articles.json` | `/articles` → `/id` | read_content |
 | shopify.themes | `theme_id` | `/admin/api/2026-10/themes.json` | `/themes` → `/id` | read_themes |
 | shopify.themes | `assetKey` | `/admin/api/2026-10/themes/{theme_id}/assets.json` | `/assets` → `/key` | read_themes |
 | shopify.themes | `script_tag_id` | `/admin/api/2026-10/script_tags.json` | `/script_tags` → `/id` | read_script_tags |
 | shopify.metadata | `product_id` | `/admin/api/2026-10/products.json` | `/products` → `/id` | read_products |
+| shopify.metadata | `picker_product_id` | `/admin/api/2026-10/products.json` | `/products` → `/id` | read_products |
 | shopify.metadata | `order_id` | `/admin/api/2026-10/orders.json` | `/orders` → `/id` | read_orders |
-| shopify.metadata | `variant_id` | `/admin/api/2026-10/products/{product_id}/variants.json` | `/variants` → `/id` | read_products |
+| shopify.metadata | `variant_id` | `/admin/api/2026-10/products/{picker_product_id}/variants.json` | `/variants` → `/id` | read_products |
 | shopify.metadata | `customer_id` | `/admin/api/2026-10/customers/search.json` | `/customers` → `/id` | read_customers |
 | shopify.metadata | `shop_metafield_id` | `/admin/api/2026-10/metafields.json` | `/metafields` → `/id` | Shop/app access |
 | shopify.metadata | `product_metafield_id` | `/admin/api/2026-10/products/{product_id}/metafields.json` | `/metafields` → `/id` | read_products |
@@ -343,9 +351,10 @@ All pickers use the saved Admin connection and an individual `choices:<field>` p
 | shopify.metadata | `customer_metafield_id` | `/admin/api/2026-10/customers/{customer_id}/metafields.json` | `/metafields` → `/id` | read_customers |
 | shopify.metadata | `order_metafield_id` | `/admin/api/2026-10/orders/{order_id}/metafields.json` | `/metafields` → `/id` | read_orders |
 | shopify.contentmeta | `blog_id` | `/admin/api/2026-10/blogs.json` | `/blogs` → `/id` | read_content |
+| shopify.contentmeta | `picker_blog_id` | `/admin/api/2026-10/blogs.json` | `/blogs` → `/id` | read_content |
 | shopify.contentmeta | `collection_id` | `/admin/api/2026-10/custom_collections.json` | `/custom_collections` → `/id` | read_products |
 | shopify.contentmeta | `page_id` | `/admin/api/2026-10/pages.json` | `/pages` → `/id` | read_content |
-| shopify.contentmeta | `article_id` | `/admin/api/2026-10/blogs/{blog_id}/articles.json` | `/articles` → `/id` | read_content |
+| shopify.contentmeta | `article_id` | `/admin/api/2026-10/blogs/{picker_blog_id}/articles.json` | `/articles` → `/id` | read_content |
 | shopify.contentmeta | `collection_metafield_id` | `/admin/api/2026-10/collections/{collection_id}/metafields.json` | `/metafields` → `/id` | Collection scope |
 | shopify.contentmeta | `page_metafield_id` | `/admin/api/2026-10/pages/{page_id}/metafields.json` | `/metafields` → `/id` | read_content |
 | shopify.contentmeta | `blog_metafield_id` | `/admin/api/2026-10/blogs/{blog_id}/metafields.json` | `/metafields` → `/id` | read_content |
