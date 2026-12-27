@@ -1,0 +1,37 @@
+name: Check Shopify plugin
+on:
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -B tools/generate.py --check
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - uses: wormation/plugin-release-action@85dab881972db474a724ce38aeda5d3b01df4ad2 # v1.19.0
+        with:
+          language: rust
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+        with:
+          version: 0.9.9
+          enable-cache: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: wormation/agent-skills
+          ref: 0c6037999041b943a32b11eb6816662f3f082b0c
+          path: target/agent-skills
+          persist-credentials: false
+      - name: Exercise the compiled component with scripted responses
+        run: |
+          lab=target/agent-skills/skills/wormation-plugin-development/scripts/plugin_lab.py
+          uv run "$lab" manifest
+          uv run "$lab" test cases.py

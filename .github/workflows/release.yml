@@ -1,0 +1,14 @@
+name: Release Shopify plugin
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: check
+    permissions:
+      contents: write
+    uses: wormation/plugin-release-action/.github/workflows/release.yml@85dab881972db474a724ce38aeda5d3b01df4ad2 # v1.19.0

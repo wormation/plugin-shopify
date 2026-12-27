@@ -1,0 +1,7 @@
+/target/
+/dist/
+/plugin.wasm
+*.wormation-plugin
+__pycache__/
+.env*
+.DS_Store
